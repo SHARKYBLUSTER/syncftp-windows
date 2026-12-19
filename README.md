@@ -53,9 +53,12 @@ Sans raccourci, `start_syncftp.bat` reste utilisable pour un lancement manuel à
 
 ### Désinstallation
 
-1. Relancer **`install_startup_shortcut.bat`** et choisir l'option de suppression du raccourci
-2. Quitter SyncFTP (clic droit sur l'icône → Quitter)
-3. Supprimer le dossier du projet manuellement (contient `venv`, la base `data\syncftp.db` avec vos serveurs configurés, la configuration `data\.env` et les logs)
+**`uninstall.bat`** (sans droits administrateur) :
+- Supprime le raccourci du dossier Démarrage s'il existe
+- Arrête les processus SyncFTP en cours
+- Après confirmation en tapant `OUI`, supprime tout : environnement Python (`venv`), base de données (`data\syncftp.db` avec vos serveurs et mots de passe chiffrés), configuration (`data\.env`), logs, puis le dossier d'installation lui-même
+
+Alternative manuelle : supprimer le raccourci via `Win + R` → `shell:startup`, quitter SyncFTP (clic droit → Quitter), puis supprimer le dossier du projet.
 
 ## Utilisation
 
@@ -136,7 +139,8 @@ syncftp-windows/
 ├── logs/                        # Fichiers de logs
 ├── install.bat                  # Installation des dépendances
 ├── start_syncftp.bat            # Démarrage manuel
-└── install_startup_shortcut.bat # Démarrage avec Windows (dossier Démarrage)
+├── install_startup_shortcut.bat # Démarrage avec Windows (dossier Démarrage)
+└── uninstall.bat                # Désinstallation complète
 ```
 
 ## Sécurité
