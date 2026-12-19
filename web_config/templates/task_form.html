@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SyncFTP - {{ 'Modifier' if task else 'Nouvelle' }} tâche</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <nav class="bg-gray-800 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <i class="fas fa-sync-alt text-2xl mr-3 text-green-400"></i>
+                    <span class="text-xl font-bold">SyncFTP</span>
+                </div>
+                <div class="flex space-x-4">
+                    <a href="/" class="px-3 py-2 rounded hover:bg-gray-700"><i class="fas fa-home mr-1"></i> Dashboard</a>
+                    <a href="/servers" class="px-3 py-2 rounded hover:bg-gray-700"><i class="fas fa-server mr-1"></i> Serveurs</a>
+                    <a href="/tasks" class="px-3 py-2 rounded bg-gray-700"><i class="fas fa-tasks mr-1"></i> Tâches</a>
+                    <a href="/logs" class="px-3 py-2 rounded hover:bg-gray-700"><i class="fas fa-list mr-1"></i> Logs</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-2xl mx-auto px-4 py-8">
+        <div class="mb-6">
+            <a href="/tasks" class="text-gray-500 hover:text-gray-700">
+                <i class="fas fa-arrow-left mr-1"></i>Retour aux tâches
+            </a>
+            <h1 class="text-2xl font-bold mt-2">
+                <i class="fas fa-tasks mr-2 text-green-500"></i>
+                {{ 'Modifier la tâche' if task else 'Nouvelle tâche' }}
+            </h1>
+        </div>
+
+        <form id="taskForm" class="bg-white rounded-lg shadow p-6 space-y-6">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Nom de la tâche *</label>
+                <input type="text" name="name" required value="{{ task.name if task else '' }}"
+                       class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500"
+                       placeholder="Sauvegarde quotidienne">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Serveur *</label>
+                <select name="server_id" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500">
+                    <option value="">Sélectionner un serveur...</option>
+                    {% for server in servers %}
+                    <option value="{{ server.id }}" {% if task and task.server_id == server.id %}selected{% endif %}>
+                        {{ server.name }} ({{ server.host }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Dossier local *</label>
+                    <input type="text" name="local_path" required value="{{ task.local_path if task else '' }}"
+                           class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500"
+                           placeholder="C:\Users\ Moi\Documents">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Dossier distant *</label>
+                    <input type="text" name="remote_path" required value="{{ task.remote_path if task else '' }}"
+                           class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500"
+                           placeholder="/backup/documents">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Direction *</label>
+                <div class="grid grid-cols-3 gap-3">
+                    {% for direction in directions %}
+                    <label class="flex items-center justify-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50 {% if task and task.direction == direction %}border-green-500 bg-green-50{% endif %}">
+                        <input type="radio" name="direction" value="{{ direction }}" class="hidden"
+                               {% if task and task.direction == direction %}checked{% elif not task and direction == 'upload' %}checked{% endif %}>
+                        <div class="text-center">
+                            <i class="fas fa-{% if direction == 'upload' %}upload text-blue-500{% elif direction == 'download' %}download text-purple-500{% else %}exchange-alt text-orange-500{% endif %} text-xl mb-1"></i>
+                            <p class="text-sm font-medium">{{ direction }}</p>
+                        </div>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Patterns d'exclusion (JSON)</label>
+                <input type="text" name="exclude_patterns" value="{{ task.exclude_patterns if task else '[]' }}"
+                       class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 font-mono text-sm"
+                       placeholder='["*.tmp", "node_modules/*", ".git/*"]'>
+                <p class="text-xs text-gray-500 mt-1">Fichiers à ignorer, format JSON array</p>
+            </div>
+
+            <div class="space-y-3">
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" name="delete_orphaned" {{ 'checked' if task and task.delete_orphaned else '' }}
+                           class="w-4 h-4 text-green-500 rounded">
+                    <span class="text-sm text-gray-700">Supprimer les fichiers distants orphelins</span>
+                </label>
+            </div>
+
+            <div class="border-t pt-4">
+                <label class="flex items-center space-x-2 cursor-pointer mb-3">
+                    <input type="checkbox" name="is_scheduled" id="isScheduled" {{ 'checked' if task and task.is_scheduled else '' }}
+                           class="w-4 h-4 text-green-500 rounded">
+                    <span class="text-sm font-medium text-gray-700">Planifier cette tâche</span>
+                </label>
+
+                <div id="scheduleFields" class="{{ 'hidden' if not task or not task.is_scheduled else '' }}">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Expression Cron</label>
+                    <input type="text" name="cron_expression" value="{{ task.cron_expression if task else '0 */6 * * *' }}"
+                           class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 font-mono"
+                           placeholder="0 */6 * * *">
+                    <p class="text-xs text-gray-500 mt-1">
+                        Format: minute heure jour mois jour_semaine<br>
+                        Exemples: <code>0 */6 * * *</code> (toutes les 6h), <code>0 2 * * *</code> (tous les jours à 2h)
+                    </p>
+                </div>
+            </div>
+
+            {% if task %}
+            <div>
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" name="is_active" {{ 'checked' if task.is_active else '' }}
+                           class="w-4 h-4 text-green-500 rounded">
+                    <span class="text-sm text-gray-700">Tâche active</span>
+                </label>
+            </div>
+            {% endif %}
+
+            <div class="flex justify-end space-x-3 pt-4 border-t">
+                <a href="/tasks" class="px-4 py-2 border rounded-lg hover:bg-gray-50">Annuler</a>
+                <button type="submit" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600">
+                    <i class="fas fa-save mr-1"></i>{{ 'Mettre à jour' if task else 'Créer la tâche' }}
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <script>
+        document.getElementById('isScheduled').addEventListener('change', (e) => {
+            document.getElementById('scheduleFields').classList.toggle('hidden', !e.target.checked);
+        });
+
+        document.getElementById('taskForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const data = {
+                name: form.name.value,
+                server_id: parseInt(form.server_id.value),
+                local_path: form.local_path.value,
+                remote_path: form.remote_path.value,
+                direction: form.direction.value,
+                delete_orphaned: form.delete_orphaned.checked,
+                exclude_patterns: form.exclude_patterns.value || '[]',
+                is_scheduled: form.is_scheduled.checked,
+                cron_expression: form.cron_expression.value,
+                {% if task %}is_active: form.is_active.checked{% endif %}
+            };
+
+            {% if task %}
+            const response = await fetch('/api/tasks/{{ task.id }}', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            {% else %}
+            const response = await fetch('/api/tasks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            {% endif %}
+
+            if (response.ok) {
+                window.location.href = '/tasks';
+            } else {
+                alert('Erreur lors de la sauvegarde');
+            }
+        });
+    </script>
+</body>
+</html>

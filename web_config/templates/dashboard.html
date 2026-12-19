@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SyncFTP - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .status-active { color: #22c55e; }
+        .status-inactive { color: #6b7280; }
+        .status-running { color: #eab308; }
+        .status-error { color: #ef4444; }
+        .status-completed { color: #22c55e; }
+        .status-failed { color: #ef4444; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-gray-800 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <i class="fas fa-sync-alt text-2xl mr-3 text-green-400"></i>
+                    <span class="text-xl font-bold">SyncFTP</span>
+                </div>
+                <div class="flex space-x-4">
+                    <a href="/" class="px-3 py-2 rounded hover:bg-gray-700 {% if request.url.path == '/' %}bg-gray-700{% endif %}">
+                        <i class="fas fa-home mr-1"></i> Dashboard
+                    </a>
+                    <a href="/servers" class="px-3 py-2 rounded hover:bg-gray-700 {% if '/servers' in request.url.path %}bg-gray-700{% endif %}">
+                        <i class="fas fa-server mr-1"></i> Serveurs
+                    </a>
+                    <a href="/tasks" class="px-3 py-2 rounded hover:bg-gray-700 {% if '/tasks' in request.url.path %}bg-gray-700{% endif %}">
+                        <i class="fas fa-tasks mr-1"></i> Tâches
+                    </a>
+                    <a href="/logs" class="px-3 py-2 rounded hover:bg-gray-700 {% if '/logs' in request.url.path %}bg-gray-700{% endif %}">
+                        <i class="fas fa-list mr-1"></i> Logs
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenu principal -->
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Stats cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-blue-100 text-blue-600">
+                        <i class="fas fa-server text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-gray-500 text-sm">Serveurs</p>
+                        <p class="text-2xl font-bold">{{ servers|length }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-green-100 text-green-600">
+                        <i class="fas fa-tasks text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-gray-500 text-sm">Tâches actives</p>
+                        <p class="text-2xl font-bold">{{ tasks|selectattr('is_active')|list|length }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-yellow-100 text-yellow-600">
+                        <i class="fas fa-spinner text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-gray-500 text-sm">En cours</p>
+                        <p class="text-2xl font-bold">{{ running_tasks|length }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-purple-100 text-purple-600">
+                        <i class="fas fa-exchange-alt text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-gray-500 text-sm">Transferts aujourd'hui</p>
+                        <p class="text-2xl font-bold">{{ logs|length }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Serveurs -->
+            <div class="bg-white rounded-lg shadow">
+                <div class="p-4 border-b flex justify-between items-center">
+                    <h2 class="text-lg font-semibold">
+                        <i class="fas fa-server mr-2 text-blue-500"></i>Serveurs FTP
+                    </h2>
+                    <a href="/servers/new" class="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600">
+                        <i class="fas fa-plus mr-1"></i>Ajouter
+                    </a>
+                </div>
+                <div class="p-4">
+                    {% if servers %}
+                    <div class="space-y-3">
+                        {% for server in servers %}
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+                            <div class="flex items-center">
+                                <span class="w-3 h-3 rounded-full mr-3 {% if server.is_active %}bg-green-500{% else %}bg-gray-400{% endif %}"></span>
+                                <div>
+                                    <p class="font-medium">{{ server.name }}</p>
+                                    <p class="text-sm text-gray-500">{{ server.protocol|upper }}://{{ server.host }}:{{ server.port }}</p>
+                                </div>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button onclick="testServer({{ server.id }})" class="text-blue-500 hover:text-blue-700" title="Tester">
+                                    <i class="fas fa-plug"></i>
+                                </button>
+                                <a href="/servers/{{ server.id }}/edit" class="text-gray-500 hover:text-gray-700" title="Modifier">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-gray-500 text-center py-4">Aucun serveur configuré</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Tâches -->
+            <div class="bg-white rounded-lg shadow">
+                <div class="p-4 border-b flex justify-between items-center">
+                    <h2 class="text-lg font-semibold">
+                        <i class="fas fa-tasks mr-2 text-green-500"></i>Tâches de synchronisation
+                    </h2>
+                    <a href="/tasks/new" class="bg-green-500 text-white px-3 py-1 rounded text-sm hover:bg-green-600">
+                        <i class="fas fa-plus mr-1"></i>Ajouter
+                    </a>
+                </div>
+                <div class="p-4">
+                    {% if tasks %}
+                    <div class="space-y-3">
+                        {% for task in tasks %}
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+                            <div class="flex items-center">
+                                <span class="w-3 h-3 rounded-full mr-3 {% if task.is_active %}bg-green-500{% else %}bg-gray-400{% endif %}"></span>
+                                <div>
+                                    <p class="font-medium">{{ task.name }}</p>
+                                    <p class="text-sm text-gray-500">
+                                        {{ task.direction }}
+                                        {% if task.is_scheduled %}
+                                        <span class="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded">
+                                            <i class="fas fa-clock mr-1"></i>{{ task.cron_expression }}
+                                        </span>
+                                        {% endif %}
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button onclick="runTask({{ task.id }})" class="text-green-500 hover:text-green-700" title="Exécuter">
+                                    <i class="fas fa-play"></i>
+                                </button>
+                                <button onclick="toggleTask({{ task.id }})" class="text-yellow-500 hover:text-yellow-700" title="Activer/Désactiver">
+                                    <i class="fas fa-power-off"></i>
+                                </button>
+                                <a href="/tasks/{{ task.id }}/edit" class="text-gray-500 hover:text-gray-700" title="Modifier">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-gray-500 text-center py-4">Aucune tâche configurée</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Logs récents -->
+        <div class="mt-8 bg-white rounded-lg shadow">
+            <div class="p-4 border-b flex justify-between items-center">
+                <h2 class="text-lg font-semibold">
+                    <i class="fas fa-history mr-2 text-purple-500"></i>Activité récente
+                </h2>
+                <a href="/logs" class="text-blue-500 hover:text-blue-700 text-sm">Voir tout</a>
+            </div>
+            <div class="p-4">
+                {% if logs %}
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-gray-500 border-b">
+                                <th class="pb-2">Date</th>
+                                <th class="pb-2">Tâche</th>
+                                <th class="pb-2">Statut</th>
+                                <th class="pb-2">Fichiers</th>
+                                <th class="pb-2">Taille</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in logs[:10] %}
+                            <tr class="border-b">
+                                <td class="py-2">{{ log.started_at[:19] if log.started_at else '-' }}</td>
+                                <td class="py-2">Task #{{ log.task_id }}</td>
+                                <td class="py-2">
+                                    <span class="status-{{ log.status }} font-medium">
+                                        {{ log.status }}
+                                    </span>
+                                </td>
+                                <td class="py-2">{{ log.files_transferred }} / {{ log.files_failed }} échoués</td>
+                                <td class="py-2">{{ (log.bytes_transferred / 1024 / 1024)|round(2) }} MB</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-gray-500 text-center py-4">Aucune activité récente</p>
+                {% endif %}
+            </div>
+        </div>
+    </main>
+
+    <script>
+        async function testServer(id) {
+            const response = await fetch(`/api/servers/${id}/test`, { method: 'POST' });
+            const data = await response.json();
+            alert(data.success ? '✅ Connexion réussie!' : '❌ Échec: ' + data.message);
+        }
+
+        async function runTask(id) {
+            const response = await fetch(`/api/tasks/${id}/run`, { method: 'POST' });
+            const data = await response.json();
+            alert('▶️ Tâche démarrée!');
+            setTimeout(() => location.reload(), 2000);
+        }
+
+        async function toggleTask(id) {
+            const response = await fetch(`/api/tasks/${id}/toggle`, { method: 'POST' });
+            const data = await response.json();
+            location.reload();
+        }
+
+        // Auto-refresh toutes les 30 secondes
+        setTimeout(() => location.reload(), 30000);
+    </script>
+</body>
+</html>

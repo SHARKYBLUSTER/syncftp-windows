@@ -1,0 +1,39 @@
+# Environnement virtuel Python
+venv/
+.env
+
+# Données sensibles (credentials, base de données)
+data/.env
+data/*.db
+data/.salt
+data/config.json
+
+# Logs
+logs/
+*.log
+
+# Fichiers temporaires Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# NSSM (service Windows)
+nssm.exe
+nssm.zip
+
+# Build
+dist/
+build/
+*.egg-info/

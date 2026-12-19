@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SyncFTP - Logs</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .status-completed { color: #22c55e; }
+        .status-failed { color: #ef4444; }
+        .status-running { color: #eab308; }
+        .status-pending { color: #6b7280; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <nav class="bg-gray-800 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <i class="fas fa-sync-alt text-2xl mr-3 text-green-400"></i>
+                    <span class="text-xl font-bold">SyncFTP</span>
+                </div>
+                <div class="flex space-x-4">
+                    <a href="/" class="px-3 py-2 rounded hover:bg-gray-700"><i class="fas fa-home mr-1"></i> Dashboard</a>
+                    <a href="/servers" class="px-3 py-2 rounded hover:bg-gray-700"><i class="fas fa-server mr-1"></i> Serveurs</a>
+                    <a href="/tasks" class="px-3 py-2 rounded hover:bg-gray-700"><i class="fas fa-tasks mr-1"></i> Tâches</a>
+                    <a href="/logs" class="px-3 py-2 rounded bg-gray-700"><i class="fas fa-list mr-1"></i> Logs</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-2xl font-bold"><i class="fas fa-history mr-2 text-purple-500"></i>Historique des synchronisations</h1>
+            <button onclick="location.reload()" class="px-4 py-2 border rounded-lg hover:bg-gray-50">
+                <i class="fas fa-sync mr-1"></i>Actualiser
+            </button>
+        </div>
+
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50">
+                    <tr class="text-left text-gray-600">
+                        <th class="px-6 py-3">Date</th>
+                        <th class="px-6 py-3">Tâche</th>
+                        <th class="px-6 py-3">Statut</th>
+                        <th class="px-6 py-3">Fichiers</th>
+                        <th class="px-6 py-3">Transferts</th>
+                        <th class="px-6 py-3">Taille</th>
+                        <th class="px-6 py-3">Durée</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y">
+                    {% for log in logs %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-3 whitespace-nowrap">{{ log.started_at[:19] if log.started_at else '-' }}</td>
+                        <td class="px-6 py-3">Task #{{ log.task_id }}</td>
+                        <td class="px-6 py-3">
+                            <span class="status-{{ log.status }} font-medium">
+                                <i class="fas fa-{% if log.status == 'completed' %}check-circle{% elif log.status == 'failed' %}times-circle{% elif log.status == 'running' %}spinner fa-spin{% else %}clock{% endif %} mr-1"></i>
+                                {{ log.status }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-3">
+                            <span class="text-green-600">{{ log.files_transferred }}</span>
+                            {% if log.files_failed > 0 %}
+                            / <span class="text-red-600">{{ log.files_failed }} échoués</span>
+                            {% endif %}
+                            {% if log.files_skipped > 0 %}
+                            <span class="text-gray-400">({{ log.files_skipped }} ignorés)</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-3">{{ log.files_transferred + log.files_failed }}</td>
+                        <td class="px-6 py-3">{{ (log.bytes_transferred / 1024 / 1024)|round(2) }} MB</td>
+                        <td class="px-6 py-3">
+                            {% if log.completed_at and log.started_at %}
+                            {% set duration = (log.completed_at|replace('T', ' ')|replace(' ', '')|int - log.started_at|replace('T', ' ')|replace(' ', '')|int) %}
+                            -{% endif %}
+                        </td>
+                    </tr>
+                    {% if log.error_message %}
+                    <tr class="bg-red-50">
+                        <td colspan="7" class="px-6 py-2 text-red-600 text-xs">
+                            <i class="fas fa-exclamation-triangle mr-1"></i>{{ log.error_message }}
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+                            <i class="fas fa-history text-4xl mb-3 text-gray-300"></i>
+                            <p>Aucun log disponible</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </main>
+</body>
+</html>

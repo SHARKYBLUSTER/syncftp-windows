@@ -1,0 +1,43 @@
+# SyncFTP Windows Service - Dependencies
+# Application de synchronisation FTP/SFTP avec icône system tray
+
+# System tray icon
+pystray==0.10.3
+Pillow==10.2.0
+
+# FTP/SFTP
+ftplib5==1.0.1
+aioftp==0.23.1
+paramiko==3.4.0
+
+# Database
+# sqlite3 est inclus dans Python
+
+# Configuration
+pydantic==2.6.0
+pydantic-settings==2.1.0
+python-dotenv==1.0.1
+
+# Security
+cryptography==42.0.0
+
+# Scheduling
+schedule==1.2.1
+APScheduler==3.10.4
+
+# Logging
+structlog==24.1.0
+colorlog==6.8.2
+
+# Web config interface (optionnel)
+fastapi==0.109.0
+uvicorn==0.27.0
+jinja2==3.1.3
+
+# Windows service
+pywin32==306; sys_platform == "win32"
+
+# Utilities
+watchdog==4.0.0
+hashlib-additional==1.0.0
+tenacity==8.2.3
