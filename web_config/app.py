@@ -91,8 +91,7 @@ async def dashboard(request: Request):
     recent_logs = db.get_recent_logs(limit=10)
     running_tasks = scheduler.get_running_tasks()
 
-    return templates.TemplateResponse("dashboard.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "dashboard.html", {
         "servers": servers,
         "tasks": tasks,
         "logs": recent_logs,
@@ -105,8 +104,7 @@ async def dashboard(request: Request):
 async def servers_page(request: Request):
     """Page de gestion des serveurs"""
     servers = db.get_all_servers()
-    return templates.TemplateResponse("servers.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "servers.html", {
         "servers": servers
     })
 
@@ -114,8 +112,7 @@ async def servers_page(request: Request):
 @app.get("/servers/new", response_class=HTMLResponse)
 async def new_server_page(request: Request):
     """Formulaire nouveau serveur"""
-    return templates.TemplateResponse("server_form.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "server_form.html", {
         "server": None,
         "protocols": [p.value for p in ServerProtocol]
     })
@@ -127,8 +124,7 @@ async def edit_server_page(request: Request, server_id: int):
     server = db.get_server(server_id)
     if not server:
         raise HTTPException(status_code=404, detail="Server not found")
-    return templates.TemplateResponse("server_form.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "server_form.html", {
         "server": server,
         "protocols": [p.value for p in ServerProtocol]
     })
@@ -139,8 +135,7 @@ async def tasks_page(request: Request):
     """Page de gestion des tâches"""
     tasks = db.get_all_tasks()
     servers = db.get_all_servers()
-    return templates.TemplateResponse("tasks.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "tasks.html", {
         "tasks": tasks,
         "servers": servers
     })
@@ -150,8 +145,7 @@ async def tasks_page(request: Request):
 async def new_task_page(request: Request):
     """Formulaire nouvelle tâche"""
     servers = db.get_all_servers(active_only=True)
-    return templates.TemplateResponse("task_form.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "task_form.html", {
         "task": None,
         "servers": servers,
         "directions": [d.value for d in SyncDirection]
@@ -165,8 +159,7 @@ async def edit_task_page(request: Request, task_id: int):
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     servers = db.get_all_servers(active_only=True)
-    return templates.TemplateResponse("task_form.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "task_form.html", {
         "task": task,
         "servers": servers,
         "directions": [d.value for d in SyncDirection]
@@ -177,8 +170,7 @@ async def edit_task_page(request: Request, task_id: int):
 async def logs_page(request: Request):
     """Page des logs"""
     logs = db.get_recent_logs(limit=100)
-    return templates.TemplateResponse("logs.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "logs.html", {
         "logs": logs
     })
 

@@ -162,6 +162,23 @@ class SyncFTPTrayApp:
         logger.info("Stopping scheduler...")
         scheduler.stop()
 
+    def _start_web_server(self):
+        """Démarre l'interface web de configuration dans un thread séparé"""
+        if not settings.web_enabled:
+            return
+
+        def run():
+            try:
+                import uvicorn
+                from web_config.app import app
+                logger.info(f"Starting web interface on http://{settings.web_host}:{settings.web_port}")
+                uvicorn.run(app, host=settings.web_host, port=settings.web_port, log_level="warning")
+            except Exception as e:
+                logger.error(f"Web interface failed to start: {e}")
+
+        self.web_thread = threading.Thread(target=run, daemon=True, name="SyncFTP-Web")
+        self.web_thread.start()
+
     def on_activate(self, icon, item):
         """Action quand on clique sur l'icône"""
         # Ouvrir le dossier de configuration
@@ -218,6 +235,9 @@ class SyncFTPTrayApp:
 
         # Démarrer le planificateur
         self._start_scheduler()
+
+        # Démarrer l'interface web de configuration (thread séparé)
+        self._start_web_server()
 
         # Contrôles de synchronisation au démarrage (thread séparé, sans bloquer l'icône)
         run_startup_checks_async(on_complete=self._on_startup_checks_complete)
