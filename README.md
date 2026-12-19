@@ -1,11 +1,12 @@
-# SyncFTP Windows Service
+# SyncFTP
 
-Application de synchronisation FTP/SFTP/FTPS pour Windows avec icône dans la zone de notification (system tray).
+Application de synchronisation FTP/SFTP/FTPS pour Windows avec icône dans la zone de notification (system tray) et démarrage automatique via le dossier Démarrage.
 
 ## Fonctionnalités
 
 - **Icône system tray** : Accès rapide via clic droit dans la zone de notification Windows
-- **Service en arrière-plan** : Synchronisation automatique selon planification
+- **Synchronisation en arrière-plan** : Exécution automatique selon planification
+- **Démarrage avec Windows** : Raccourci dans le dossier Démarrage (sans droits admin)
 - **Multi-protocoles** : FTP, FTPS (SSL/TLS), SFTP (SSH)
 - **Interface web locale** : Configuration facile via navigateur (http://127.0.0.1:8765)
 - **Planification flexible** : Expressions cron pour automatiser les synchronisations
@@ -37,35 +38,24 @@ Application de synchronisation FTP/SFTP/FTPS pour Windows avec icône dans la zo
    - Ajouter vos serveurs FTP/SFTP
    - Créer des tâches de synchronisation
 
-## Installation en tant que service Windows
+## Démarrage avec Windows
 
-Pour que SyncFTP démarre automatiquement avec Windows :
+**`install_startup_shortcut.bat`** (sans droits administrateur) :
 
-1. Clic droit sur `install_service.bat` → **Exécuter en tant qu'administrateur**
-2. Le service sera installé et pourra démarrer automatiquement
+- Crée un raccourci `SyncFTP.lnk` dans le dossier Démarrage de votre session
+  (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`)
+- SyncFTP se lance à chaque ouverture de session Windows, **icône et notifications visibles**
+- Relancer le script permet de **supprimer** le raccourci (désactiver le démarrage automatique) ou de le recréer
 
-### Commandes du service
+C'est le mode recommandé pour une application avec icône system tray : contrairement à un service Windows (session 0 isolée), l'icône et les notifications s'affichent dans votre session.
 
-```batch
-nssm start SyncFTP      # Démarrer
-nssm stop SyncFTP       # Arrêter
-nssm restart SyncFTP    # Redémarrer
-nssm status SyncFTP     # Vérifier le statut
-```
+Sans raccourci, `start_syncftp.bat` reste utilisable pour un lancement manuel à la demande.
 
-### Démarrage avec Windows (optionnel)
+### Désinstallation
 
-Trois façons de lancer SyncFTP, au choix :
-
-- **Dossier Démarrage (recommandé pour l'icône tray)** : **`install_startup_shortcut.bat`** — sans droits admin. Crée un raccourci dans le dossier Démarrage de votre session : SyncFTP se lance à chaque ouverture de session, **icône et notifications visibles**. Relancer le script permet de supprimer le raccourci. C'est le mode adapté à une application avec icône system tray.
-- **Service Windows** : lors de `install_service.bat`, vous choisissez le démarrage **automatique** (réponse `O`) ou **manuel** (réponse `N`, défaut). Pour changer ensuite : **`set_startup_mode.bat`** (admin). Attention : en tant que service Windows (session 0), l'icône tray n'apparaît pas dans votre session.
-- **Manuel** : `start_syncftp.bat` à la demande.
-
-Ne cumulez pas le dossier Démarrage et le service en automatique : deux instances tourneraient en même temps (double synchronisation). Le script de raccourci vous avertit si le service est aussi en démarrage automatique.
-
-Pour désinstaller : `uninstall_service.bat` (en administrateur), au choix :
-- **Option 1 - Service uniquement** : supprime le service Windows et arrête les processus, mais conserve les fichiers et la configuration (pour une réinstallation)
-- **Option 2 - Complète** : après confirmation en tapant `OUI`, supprime tout : service, processus, environnement Python (`venv`), base de données (`data\syncftp.db`), configuration (`data\.env`), logs et le dossier d'installation lui-même
+1. Relancer **`install_startup_shortcut.bat`** et choisir l'option de suppression du raccourci
+2. Quitter SyncFTP (clic droit sur l'icône → Quitter)
+3. Supprimer le dossier du projet manuellement (contient `venv`, la base `data\syncftp.db` avec vos serveurs configurés, la configuration `data\.env` et les logs)
 
 ## Utilisation
 
@@ -79,6 +69,7 @@ L'icône dans la zone de notification (en bas à droite) indique le statut :
 
 **Clic droit** sur l'icône pour accéder au menu :
 - Exécuter maintenant
+- Contrôler les connexions
 - Pause/Reprendre
 - Paramètres (ouvre l'interface web)
 - Ouvrir les logs
@@ -116,7 +107,7 @@ Format : `minute heure jour mois jour_semaine`
 
 ## Contrôles au démarrage
 
-À chaque démarrage (manuel ou service Windows), SyncFTP vérifie automatiquement, dans un thread séparé qui ne bloque pas l'icône :
+À chaque démarrage (manuel ou automatique), SyncFTP vérifie automatiquement, dans un thread séparé qui ne bloque pas l'icône :
 
 1. **Base de données** accessible
 2. **Connexion de chaque serveur actif** (timeout de 15 s pour ne pas ralentir le démarrage)
@@ -124,29 +115,28 @@ Format : `minute heure jour mois jour_semaine`
 
 Le résultat est journalisé dans `logs\syncftp.log` et une notification Windows résume les problèmes détectés (icône rouge en cas d'erreur). Le menu **Contrôler les connexions** (clic droit sur l'icône) permet de relancer ces vérifications à tout moment.
 
-**Rattrapage des synchronisations manquées** : si le service était arrêté à l'heure prévue d'une tâche planifiée, celle-ci est exécutée au redémarrage (fenêtre de rattrapage d'1 heure, exécutions manquées multiples fusionnées en une seule).
+**Rattrapage des synchronisations manquées** : si l'application était fermée à l'heure prévue d'une tâche planifiée, celle-ci est exécutée au redémarrage (fenêtre de rattrapage d'1 heure, exécutions manquées multiples fusionnées en une seule).
 
 ## Structure du projet
 
 ```
 syncftp-windows/
-├── tray_app.py              # Application system tray principale
+├── tray_app.py                  # Application system tray principale
 ├── core/
-│   ├── config.py            # Configuration
-│   ├── database.py          # Base de données SQLite
-│   ├── sync_engine.py       # Moteur FTP/SFTP
-│   ├── scheduler.py         # Planificateur de tâches
-│   ├── startup_check.py     # Contrôles au démarrage
-│   └── security.py          # Chiffrement des credentials
+│   ├── config.py                # Configuration
+│   ├── database.py              # Base de données SQLite
+│   ├── sync_engine.py           # Moteur FTP/SFTP
+│   ├── scheduler.py             # Planificateur de tâches
+│   ├── startup_check.py         # Contrôles au démarrage
+│   └── security.py              # Chiffrement des credentials
 ├── web_config/
-│   ├── app.py               # Serveur web FastAPI
-│   └── templates/           # Templates HTML
-├── data/                    # Données (DB, config)
-├── logs/                    # Fichiers de logs
-├── install.bat              # Script d'installation
-├── start_syncftp.bat        # Démarrage manuel
-├── install_service.bat      # Installation service Windows
-└── uninstall_service.bat    # Désinstallation service
+│   ├── app.py                   # Serveur web FastAPI
+│   └── templates/               # Templates HTML
+├── data/                        # Données (DB, config)
+├── logs/                        # Fichiers de logs
+├── install.bat                  # Installation des dépendances
+├── start_syncftp.bat            # Démarrage manuel
+└── install_startup_shortcut.bat # Démarrage avec Windows (dossier Démarrage)
 ```
 
 ## Sécurité
@@ -169,9 +159,22 @@ syncftp-windows/
 - Tester la connexion avec le bouton "Test"
 - Vérifier le pare-feu Windows
 
-### Le service ne démarre pas
-- Vérifier les logs dans `logs/service_stderr.log`
-- S'assurer que Python est accessible
+### L'application ne démarre pas avec Windows
+- Vérifier que le raccourci existe : `Win + R` → `shell:startup`
+- Relancer `install_startup_shortcut.bat` pour le recréer
+- Consulter `logs\syncftp.log`
+
+### Ancienne version avec service Windows
+Si vous avez testé une version précédente qui installait un service Windows
+nommé `SyncFTP` (via NSSM), supprimez-le une fois pour toutes dans un terminal
+**en administrateur** :
+
+```batch
+sc stop SyncFTP
+sc delete SyncFTP
+```
+
+Puis supprimez le fichier `nssm.exe` s'il traîne dans le dossier du projet.
 
 ## Licence
 

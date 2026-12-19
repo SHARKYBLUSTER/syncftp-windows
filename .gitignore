@@ -29,10 +29,6 @@ __pycache__/
 Thumbs.db
 .DS_Store
 
-# NSSM (service Windows)
-nssm.exe
-nssm.zip
-
 # Build
 dist/
 build/

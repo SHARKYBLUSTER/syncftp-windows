@@ -1,5 +1,5 @@
 """
-Contrôles de synchronisation au démarrage du service SyncFTP.
+Contrôles de synchronisation au démarrage de SyncFTP.
 
 Vérifications effectuées dans un thread séparé (sans bloquer l'icône tray) :
 1. Accessibilité de la base de données
@@ -8,7 +8,7 @@ Vérifications effectuées dans un thread séparé (sans bloquer l'icône tray) 
 
 Le résultat est journalisé et transmis à un callback (notification Windows).
 Le planificateur rattrape par ailleurs les synchronisations manquées pendant
-l'arrêt du service (misfire_grace_time, voir core/scheduler.py).
+la fermeture de l'application (misfire_grace_time, voir core/scheduler.py).
 """
 import logging
 import threading

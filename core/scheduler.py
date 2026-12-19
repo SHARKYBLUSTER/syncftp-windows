@@ -32,7 +32,7 @@ class SyncScheduler:
 
     def __init__(self):
         # misfire_grace_time=3600 : au démarrage, rattrape les synchronisations
-        # dont l'horaire est passé pendant l'arrêt du service (fenêtre d'1 heure)
+        # dont l'horaire est passé pendant la fermeture de l'application (fenêtre d'1 heure)
         # coalesce=True : fusionne les exécutions manquées multiples en une seule
         # max_instances=1 : évite les chevauchements d'une même tâche
         self.scheduler = BackgroundScheduler(

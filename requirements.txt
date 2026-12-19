@@ -1,4 +1,4 @@
-# SyncFTP Windows Service - Dependencies
+# SyncFTP - Dependencies
 # Application de synchronisation FTP/SFTP avec icône system tray
 
 # System tray icon
@@ -33,9 +33,6 @@ colorlog==6.8.2
 fastapi==0.109.0
 uvicorn==0.27.0
 jinja2==3.1.3
-
-# Windows service
-pywin32==306; sys_platform == "win32"
 
 # Utilities
 watchdog==4.0.0

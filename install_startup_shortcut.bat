@@ -25,19 +25,6 @@ if not exist "%SCRIPT_DIR%\venv\Scripts\python.exe" (
     exit /b 1
 )
 
-REM Avertir si le service Windows est aussi en demarrage automatique
-set "SVC_MODE="
-sc query SyncFTP >nul 2>&1
-if %errorlevel% equ 0 (
-    for /f %%a in ('powershell -NoProfile -Command "(Get-Service -Name SyncFTP).StartType" 2^>nul') do set "SVC_MODE=%%a"
-)
-if /i "%SVC_MODE%"=="Automatic" (
-    echo [ATTENTION] Le service Windows SyncFTP est AUSSI en demarrage automatique.
-    echo Si les deux demarrent, deux instances tourneront en meme temps ^(double synchronisation^).
-    echo Desactivez l'un des deux : "set_startup_mode.bat" pour le service, ou option 1 ci-dessous.
-    echo.
-)
-
 REM Afficher le menu selon l'existence du raccourci
 if exist "%SHORTCUT%" (
     echo Un raccourci SyncFTP existe deja dans le dossier Demarrage.

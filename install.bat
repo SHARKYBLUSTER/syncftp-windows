@@ -5,7 +5,7 @@ color 0A
 
 echo.
 echo ============================================================
-echo           SyncFTP Windows Service - Installation
+echo           SyncFTP - Installation
 echo ============================================================
 echo.
 
@@ -95,7 +95,7 @@ echo Pour demarrer SyncFTP:
  echo.
 echo L'interface web sera disponible sur: http://127.0.0.1:8765
 echo.
-echo Pour installer comme service Windows (demarrage auto):
- echo   Executez "install_service.bat" en tant qu'administrateur
+echo Pour demarrer automatiquement avec Windows (dossier Demarrage):
+ echo   Executez "install_startup_shortcut.bat" (sans droits administrateur)
  echo.
 pause
