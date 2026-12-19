@@ -15,6 +15,7 @@ from core.config import settings, APP_DIR, ICONS_DIR
 from core.database import db
 from core.scheduler import scheduler
 from core.security import encrypt_credential, decrypt_credential
+from core.startup_check import run_startup_checks_async
 
 
 # Configuration du logging
@@ -94,6 +95,33 @@ class SyncFTPTrayApp:
     def _on_task_progress(self, task_id: int, progress: dict):
         """Callback de progression"""
         self.set_status("syncing")
+
+    def _on_startup_checks_complete(self, report: dict):
+        """Callback de fin des contrôles de démarrage : notifie et ajuste l'icône"""
+        errors = report.get("errors", [])
+        warnings = report.get("warnings", [])
+        if errors:
+            self.set_status("error")
+            self._show_notification(
+                "SyncFTP - Problèmes détectés",
+                f"{len(errors)} erreur(s) au démarrage. Consultez les logs."
+            )
+        elif warnings:
+            self._show_notification(
+                "SyncFTP",
+                f"Démarrage terminé avec {len(warnings)} avertissement(s)."
+            )
+        else:
+            self.set_status("active")
+            self._show_notification(
+                "SyncFTP",
+                "Démarrage OK : serveurs et tâches vérifiés."
+            )
+
+    def on_check_now(self, icon, item):
+        """Relance les contrôles de connexion manuellement"""
+        self._show_notification("SyncFTP", "Vérification des serveurs en cours...")
+        run_startup_checks_async(on_complete=self._on_startup_checks_complete)
 
     def _show_notification(self, title: str, message: str):
         """Affiche une notification Windows"""
@@ -191,11 +219,15 @@ class SyncFTPTrayApp:
         # Démarrer le planificateur
         self._start_scheduler()
 
+        # Contrôles de synchronisation au démarrage (thread séparé, sans bloquer l'icône)
+        run_startup_checks_async(on_complete=self._on_startup_checks_complete)
+
         # Créer le menu
         menu = pystray.Menu(
             item("SyncFTP - Actif", self.on_activate, default=True),
             pystray.Menu.SEPARATOR,
             item("Exécuter maintenant", self.on_run_now),
+            item("Contrôler les connexions", self.on_check_now),
             item("Pause/Reprendre", self.on_pause_resume),
             pystray.Menu.SEPARATOR,
             item("Paramètres", self.on_settings),

@@ -31,7 +31,17 @@ class SyncScheduler:
     """Planificateur de synchronisation"""
 
     def __init__(self):
-        self.scheduler = BackgroundScheduler()
+        # misfire_grace_time=3600 : au démarrage, rattrape les synchronisations
+        # dont l'horaire est passé pendant l'arrêt du service (fenêtre d'1 heure)
+        # coalesce=True : fusionne les exécutions manquées multiples en une seule
+        # max_instances=1 : évite les chevauchements d'une même tâche
+        self.scheduler = BackgroundScheduler(
+            job_defaults={
+                "misfire_grace_time": 3600,
+                "coalesce": True,
+                "max_instances": 1,
+            }
+        )
         self.running_tasks: Dict[int, TaskExecution] = {}
         self.lock = threading.Lock()
         self.on_task_complete: Optional[Callable] = None
@@ -50,9 +60,12 @@ class SyncScheduler:
     def _load_scheduled_tasks(self):
         """Charge les tâches planifiées depuis la base de données"""
         tasks = db.get_all_tasks(active_only=True)
+        count = 0
         for task in tasks:
             if task.is_scheduled and task.cron_expression:
                 self.schedule_task(task)
+                count += 1
+        print(f"Loaded {count} scheduled task(s)")
 
     def schedule_task(self, task: SyncTask):
         """Planifie une tâche selon son expression cron"""

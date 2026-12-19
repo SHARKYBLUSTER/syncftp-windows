@@ -104,6 +104,18 @@ Format : `minute heure jour mois jour_semaine`
 | `0 0 * * 0` | Tous les dimanches à minuit |
 | `0 12 * * 1-5` | Du lundi au vendredi à 12h00 |
 
+## Contrôles au démarrage
+
+À chaque démarrage (manuel ou service Windows), SyncFTP vérifie automatiquement, dans un thread séparé qui ne bloque pas l'icône :
+
+1. **Base de données** accessible
+2. **Connexion de chaque serveur actif** (timeout de 15 s pour ne pas ralentir le démarrage)
+3. **Validité de chaque tâche active** : serveur associé existant et actif, dossier local présent, expression cron remplie si la tâche est planifiée
+
+Le résultat est journalisé dans `logs\syncftp.log` et une notification Windows résume les problèmes détectés (icône rouge en cas d'erreur). Le menu **Contrôler les connexions** (clic droit sur l'icône) permet de relancer ces vérifications à tout moment.
+
+**Rattrapage des synchronisations manquées** : si le service était arrêté à l'heure prévue d'une tâche planifiée, celle-ci est exécutée au redémarrage (fenêtre de rattrapage d'1 heure, exécutions manquées multiples fusionnées en une seule).
+
 ## Structure du projet
 
 ```
@@ -114,6 +126,7 @@ syncftp-windows/
 │   ├── database.py          # Base de données SQLite
 │   ├── sync_engine.py       # Moteur FTP/SFTP
 │   ├── scheduler.py         # Planificateur de tâches
+│   ├── startup_check.py     # Contrôles au démarrage
 │   └── security.py          # Chiffrement des credentials
 ├── web_config/
 │   ├── app.py               # Serveur web FastAPI
