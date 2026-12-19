@@ -55,9 +55,13 @@ nssm status SyncFTP     # Vérifier le statut
 
 ### Démarrage avec Windows (optionnel)
 
-Lors de l'installation du service, vous choisissez si SyncFTP doit **démarrer automatiquement avec Windows** (réponse `O`) ou rester en **démarrage manuel** (réponse `N`, valeur par défaut).
+Trois façons de lancer SyncFTP, au choix :
 
-Pour changer ce réglage après installation : **`set_startup_mode.bat`** (en administrateur) — il affiche le mode actuel et permet de basculer entre automatique et manuel. Sans le service, `start_syncftp.bat` reste utilisable pour un lancement manuel à la demande.
+- **Dossier Démarrage (recommandé pour l'icône tray)** : **`install_startup_shortcut.bat`** — sans droits admin. Crée un raccourci dans le dossier Démarrage de votre session : SyncFTP se lance à chaque ouverture de session, **icône et notifications visibles**. Relancer le script permet de supprimer le raccourci. C'est le mode adapté à une application avec icône system tray.
+- **Service Windows** : lors de `install_service.bat`, vous choisissez le démarrage **automatique** (réponse `O`) ou **manuel** (réponse `N`, défaut). Pour changer ensuite : **`set_startup_mode.bat`** (admin). Attention : en tant que service Windows (session 0), l'icône tray n'apparaît pas dans votre session.
+- **Manuel** : `start_syncftp.bat` à la demande.
+
+Ne cumulez pas le dossier Démarrage et le service en automatique : deux instances tourneraient en même temps (double synchronisation). Le script de raccourci vous avertit si le service est aussi en démarrage automatique.
 
 Pour désinstaller : `uninstall_service.bat` (en administrateur), au choix :
 - **Option 1 - Service uniquement** : supprime le service Windows et arrête les processus, mais conserve les fichiers et la configuration (pour une réinstallation)
