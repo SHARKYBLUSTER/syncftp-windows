@@ -53,7 +53,9 @@ nssm restart SyncFTP    # Redémarrer
 nssm status SyncFTP     # Vérifier le statut
 ```
 
-Pour désinstaller : `uninstall_service.bat` (en administrateur)
+Pour désinstaller : `uninstall_service.bat` (en administrateur), au choix :
+- **Option 1 - Service uniquement** : supprime le service Windows et arrête les processus, mais conserve les fichiers et la configuration (pour une réinstallation)
+- **Option 2 - Complète** : après confirmation en tapant `OUI`, supprime tout : service, processus, environnement Python (`venv`), base de données (`data\syncftp.db`), configuration (`data\.env`), logs et le dossier d'installation lui-même
 
 ## Utilisation
 
