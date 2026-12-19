@@ -53,6 +53,12 @@ nssm restart SyncFTP    # Redémarrer
 nssm status SyncFTP     # Vérifier le statut
 ```
 
+### Démarrage avec Windows (optionnel)
+
+Lors de l'installation du service, vous choisissez si SyncFTP doit **démarrer automatiquement avec Windows** (réponse `O`) ou rester en **démarrage manuel** (réponse `N`, valeur par défaut).
+
+Pour changer ce réglage après installation : **`set_startup_mode.bat`** (en administrateur) — il affiche le mode actuel et permet de basculer entre automatique et manuel. Sans le service, `start_syncftp.bat` reste utilisable pour un lancement manuel à la demande.
+
 Pour désinstaller : `uninstall_service.bat` (en administrateur), au choix :
 - **Option 1 - Service uniquement** : supprime le service Windows et arrête les processus, mais conserve les fichiers et la configuration (pour une réinstallation)
 - **Option 2 - Complète** : après confirmation en tapant `OUI`, supprime tout : service, processus, environnement Python (`venv`), base de données (`data\syncftp.db`), configuration (`data\.env`), logs et le dossier d'installation lui-même

@@ -47,14 +47,20 @@ if not exist "%NSSM_PATH%" (
     del "%SCRIPT_DIR%nssm.zip"
 )
 
-echo [INFO] Installation du service %SERVICE_NAME%...
+REM Choix du mode de demarrage
+echo.
+set /p AUTO_START="Demarrer SyncFTP automatiquement avec Windows ? (O/N) : "
+set "START_MODE=SERVICE_DEMAND_START"
+if /i "%AUTO_START%"=="O" set "START_MODE=SERVICE_AUTO_START"
+
+echo [INFO] Installation du service %SERVICE_NAME% (demarrage: %START_MODE%)...
 
 REM Installer le service avec NSSM
 "%NSSM_PATH%" install %SERVICE_NAME% "%PYTHON_PATH%" "%SCRIPT_PATH%"
 "%NSSM_PATH%" set %SERVICE_NAME% AppDirectory "%SCRIPT_DIR%"
 "%NSSM_PATH%" set %SERVICE_NAME% DisplayName "SyncFTP Synchronization Service"
 "%NSSM_PATH%" set %SERVICE_NAME% Description "Service de synchronisation FTP/SFTP avec icone system tray"
-"%NSSM_PATH%" set %SERVICE_NAME% Start SERVICE_AUTO_START
+"%NSSM_PATH%" set %SERVICE_NAME% Start %START_MODE%
 "%NSSM_PATH%" set %SERVICE_NAME% AppStdout "%SCRIPT_DIR%logs\service_stdout.log"
 "%NSSM_PATH%" set %SERVICE_NAME% AppStderr "%SCRIPT_DIR%logs\service_stderr.log"
 "%NSSM_PATH%" set %SERVICE_NAME% AppRotateFiles 1
