@@ -49,6 +49,7 @@ class SyncResult:
     files_transferred: int = 0
     files_skipped: int = 0
     files_failed: int = 0
+    files_deleted: int = 0
     bytes_transferred: int = 0
     errors: List[str] = field(default_factory=list)
     transfers: List[FileTransferResult] = field(default_factory=list)
@@ -441,7 +442,8 @@ class SyncEngine:
 
             self.result.status = "completed"
             self._log(f"Sync completed: {self.result.files_transferred} transferred, "
-                     f"{self.result.files_skipped} skipped, {self.result.files_failed} failed")
+                     f"{self.result.files_skipped} skipped, {self.result.files_failed} failed, "
+                     f"{self.result.files_deleted} deleted")
 
         except Exception as e:
             self.result.status = "failed"
@@ -539,12 +541,46 @@ class SyncEngine:
         return result
 
     def _delete_orphaned(self, local_files: Dict, remote_files: Dict):
-        """Supprime les fichiers distants qui n'existent plus localement"""
-        for rel_path in remote_files:
-            if rel_path not in local_files:
-                remote_path = remote_files[rel_path]["path"]
-                try:
-                    self.client.delete_file(remote_path)
-                    self._log(f"Deleted orphaned file: {rel_path}")
-                except Exception as e:
-                    self.result.errors.append(f"Failed to delete {rel_path}: {e}")
+        """
+        Supprime les fichiers orphelins de la CIBLE uniquement, jamais de la source.
+
+        - UPLOAD   : source = local,   cible = distant
+                     -> supprime du distant ce qui n'existe plus dans le local
+        - DOWNLOAD : source = distant, cible = local
+                     -> supprime du local ce qui n'existe plus dans le distant
+        - MIRROR   : pas de source/cible unique
+                     -> suppression ignorée par sécurité (risque de suppression
+                        dans les deux sens)
+
+        Les fichiers exclus par les patterns ne sont jamais supprimés :
+        ils sont absents des deux scans, donc hors de portée de cette méthode.
+        """
+        direction = self.task.direction
+
+        if direction == SyncDirection.MIRROR:
+            self._log("delete_orphaned ignore en mode MIRROR (suppression dans les deux sens trop risquee)")
+            return
+
+        if direction == SyncDirection.UPLOAD:
+            # Cible = distant : nettoyer ce qui a disparu de la source (local)
+            for rel_path in remote_files:
+                if rel_path not in local_files:
+                    remote_path = remote_files[rel_path]["path"]
+                    try:
+                        if self.client.delete_file(remote_path):
+                            self.result.files_deleted += 1
+                            self._log(f"Deleted orphaned remote file: {rel_path}")
+                    except Exception as e:
+                        self.result.errors.append(f"Failed to delete remote {rel_path}: {e}")
+
+        elif direction == SyncDirection.DOWNLOAD:
+            # Cible = local : nettoyer ce qui a disparu de la source (distant)
+            for rel_path in local_files:
+                if rel_path not in remote_files:
+                    local_path = local_files[rel_path]["path"]
+                    try:
+                        os.remove(local_path)
+                        self.result.files_deleted += 1
+                        self._log(f"Deleted orphaned local file: {rel_path}")
+                    except Exception as e:
+                        self.result.errors.append(f"Failed to delete local {rel_path}: {e}")
