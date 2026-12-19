@@ -11,7 +11,7 @@ import pystray
 from pystray import MenuItem as item
 import subprocess
 
-from core.config import settings, APP_DIR, ICONS_DIR
+from core.config import settings, APP_DIR, ICONS_DIR, LOGS_DIR
 from core.database import db
 from core.scheduler import scheduler
 from core.security import encrypt_credential, decrypt_credential
@@ -87,10 +87,14 @@ class SyncFTPTrayApp:
         """Callback quand une tâche se termine"""
         if result.status == "completed":
             self.set_status("active")
-            self._show_notification("SyncFTP", f"Synchronisation terminée: {result.files_transferred} fichiers")
+            self._show_notification("SyncFTP", f"Synchronisation terminée: {result.files_transferred} fichier(s) transféré(s)")
         elif result.status == "failed":
             self.set_status("error")
-            self._show_notification("SyncFTP Erreur", f"Échec de synchronisation: {result.errors[0] if result.errors else 'Erreur inconnue'}")
+            detail = result.errors[0] if result.errors else "Erreur inconnue"
+            self._show_notification(
+                "SyncFTP Erreur",
+                f"{result.files_failed} fichier(s) en echec, {result.scan_errors} erreur(s) de lecture. {detail[:150]}"
+            )
 
     def _on_task_progress(self, task_id: int, progress: dict):
         """Callback de progression"""
@@ -220,7 +224,7 @@ class SyncFTPTrayApp:
 
     def on_open_logs(self, icon, item):
         """Ouvre le dossier des logs"""
-        subprocess.Popen(f'explorer "{settings.logs_dir}"', shell=True)
+        subprocess.Popen(f'explorer "{LOGS_DIR}"', shell=True)
 
     def on_quit(self, icon, item):
         """Quitte l'application"""

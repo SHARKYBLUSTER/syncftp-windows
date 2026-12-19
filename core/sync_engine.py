@@ -50,6 +50,7 @@ class SyncResult:
     files_skipped: int = 0
     files_failed: int = 0
     files_deleted: int = 0
+    scan_errors: int = 0
     bytes_transferred: int = 0
     errors: List[str] = field(default_factory=list)
     transfers: List[FileTransferResult] = field(default_factory=list)
@@ -96,10 +97,15 @@ class FTPClient:
             self.ftp = None
 
     def list_files(self, remote_path: str) -> List[Dict[str, Any]]:
-        """Liste les fichiers d'un répertoire distant"""
+        """Liste les fichiers d'un répertoire distant (chemin normalise).
+
+        Les entrees '.' et '..' sont ignorees : les suivre ferait explorer
+        les repertoires parents et accumuler des chemins invalides.
+        """
         files = []
+        path = normalize_remote_path(remote_path)
         try:
-            self.ftp.cwd(remote_path)
+            self.ftp.cwd(path)
             items = []
             self.ftp.retrlines("LIST", items.append)
 
@@ -108,10 +114,12 @@ class FTPClient:
                 if len(parts) >= 9:
                     is_dir = parts[0].startswith("d")
                     name = parts[8]
+                    if name in (".", ".."):
+                        continue
                     size = int(parts[4]) if parts[4].isdigit() else 0
                     files.append({
                         "name": name,
-                        "path": f"{remote_path}/{name}",
+                        "path": f"{path}/{name}",
                         "is_dir": is_dir,
                         "size": size,
                         "raw": item
@@ -124,6 +132,7 @@ class FTPClient:
                       callback: Optional[Callable] = None) -> int:
         """Télécharge un fichier"""
         try:
+            remote_path = normalize_remote_path(remote_path)
             Path(local_path).parent.mkdir(parents=True, exist_ok=True)
             with open(local_path, "wb") as f:
                 self.ftp.retrbinary(
@@ -138,10 +147,11 @@ class FTPClient:
 
     def upload_file(self, local_path: str, remote_path: str,
                     callback: Optional[Callable] = None) -> int:
-        """Upload un fichier"""
+        """Upload un fichier (chemin distant absolu normalise)"""
         try:
-            # Créer les répertoires distants si nécessaire
-            remote_dir = str(Path(remote_path).parent).replace("\\", "/")
+            remote_path = normalize_remote_path(remote_path)
+            # Répertoire parent en absolu, sans pathlib (gestions UNC surprises)
+            remote_dir = remote_path.rsplit("/", 1)[0] or "/"
             self._ensure_remote_dir(remote_dir)
 
             with open(local_path, "rb") as f:
@@ -158,21 +168,24 @@ class FTPClient:
     def delete_file(self, remote_path: str) -> bool:
         """Supprime un fichier distant"""
         try:
-            self.ftp.delete(remote_path)
+            self.ftp.delete(normalize_remote_path(remote_path))
             return True
         except ftplib.all_errors:
             return False
 
     def _ensure_remote_dir(self, remote_dir: str):
-        """Crée les répertoires distants récursivement"""
-        if remote_dir in ("/", ".", ""):
+        """Crée les répertoires distants en naviguant par chemins ABSOLUS.
+
+        Jamais de cwd relatif : il s'accumule avec le repertoire courant et
+        cree des arborescences parasites du type /a/b/a/b/.
+        """
+        remote_dir = normalize_remote_path(remote_dir)
+        if remote_dir == "/":
             return
 
-        parts = remote_dir.strip("/").split("/")
         current = ""
-
-        for part in parts:
-            current = f"{current}/{part}" if current else part
+        for part in remote_dir.strip("/").split("/"):
+            current = f"{current}/{part}"  # toujours absolu : /a, /a/b, ...
             try:
                 self.ftp.cwd(current)
             except ftplib.error_perm:
@@ -185,14 +198,14 @@ class FTPClient:
     def get_file_size(self, remote_path: str) -> int:
         """Récupère la taille d'un fichier distant"""
         try:
-            return self.ftp.size(remote_path) or 0
+            return self.ftp.size(normalize_remote_path(remote_path)) or 0
         except:
             return 0
 
     def file_exists(self, remote_path: str) -> bool:
         """Vérifie si un fichier existe"""
         try:
-            self.ftp.size(remote_path)
+            self.ftp.size(normalize_remote_path(remote_path))
             return True
         except:
             return False
@@ -234,13 +247,16 @@ class SFTPClient:
             self.ssh.close()
 
     def list_files(self, remote_path: str) -> List[Dict[str, Any]]:
-        """Liste les fichiers d'un répertoire distant"""
+        """Liste les fichiers d'un répertoire distant (chemin normalise)"""
         files = []
+        path = normalize_remote_path(remote_path)
         try:
-            for entry in self.sftp.listdir_attr(remote_path):
+            for entry in self.sftp.listdir_attr(path):
+                if entry.filename in (".", ".."):
+                    continue
                 files.append({
                     "name": entry.filename,
-                    "path": f"{remote_path}/{entry.filename}",
+                    "path": f"{path}/{entry.filename}",
                     "is_dir": entry.st_mode is not None and paramiko.S_ISDIR(entry.st_mode),
                     "size": entry.st_size or 0,
                     "mtime": entry.st_mtime
@@ -253,6 +269,7 @@ class SFTPClient:
                       callback: Optional[Callable] = None) -> int:
         """Télécharge un fichier"""
         try:
+            remote_path = normalize_remote_path(remote_path)
             Path(local_path).parent.mkdir(parents=True, exist_ok=True)
             self.sftp.get(remote_path, local_path, callback=callback)
             return os.path.getsize(local_path)
@@ -263,7 +280,8 @@ class SFTPClient:
                     callback: Optional[Callable] = None) -> int:
         """Upload un fichier"""
         try:
-            remote_dir = str(Path(remote_path).parent).replace("\\", "/")
+            remote_path = normalize_remote_path(remote_path)
+            remote_dir = remote_path.rsplit("/", 1)[0] or "/"
             self._ensure_remote_dir(remote_dir)
             self.sftp.put(local_path, remote_path, callback=callback)
             return os.path.getsize(local_path)
@@ -273,21 +291,20 @@ class SFTPClient:
     def delete_file(self, remote_path: str) -> bool:
         """Supprime un fichier distant"""
         try:
-            self.sftp.remove(remote_path)
+            self.sftp.remove(normalize_remote_path(remote_path))
             return True
         except:
             return False
 
     def _ensure_remote_dir(self, remote_dir: str):
-        """Crée les répertoires distants récursivement"""
-        if remote_dir in ("/", ".", ""):
+        """Crée les répertoires distants en chemins absolus"""
+        remote_dir = normalize_remote_path(remote_dir)
+        if remote_dir == "/":
             return
 
-        parts = remote_dir.strip("/").split("/")
         current = ""
-
-        for part in parts:
-            current = f"{current}/{part}" if current else part
+        for part in remote_dir.strip("/").split("/"):
+            current = f"{current}/{part}"
             try:
                 self.sftp.stat(current)
             except FileNotFoundError:
@@ -299,14 +316,14 @@ class SFTPClient:
     def get_file_size(self, remote_path: str) -> int:
         """Récupère la taille d'un fichier distant"""
         try:
-            return self.sftp.stat(remote_path).st_size
+            return self.sftp.stat(normalize_remote_path(remote_path)).st_size
         except:
             return 0
 
     def file_exists(self, remote_path: str) -> bool:
         """Vérifie si un fichier existe"""
         try:
-            self.sftp.stat(remote_path)
+            self.sftp.stat(normalize_remote_path(remote_path))
             return True
         except:
             return False
@@ -337,6 +354,26 @@ def should_exclude(filename: str, patterns: List[str]) -> bool:
     return False
 
 
+def normalize_remote_path(path: str) -> str:
+    """Normalise un chemin distant : backslashes en slashes, slashes multiples
+    fusionnes, chemin absolu (slash initial), pas de slash final (sauf racine).
+
+    Indispensable : certains serveurs FTP (Freebox...) preservent les doubles
+    slashes et interprettent les chemins relatifs en les accumulant avec le
+    repertoire courant, ce qui cree des chemins du type /a/b/a/b/fichier.
+    """
+    if not path:
+        return "/"
+    p = str(path).replace("\\", "/")
+    while "//" in p:
+        p = p.replace("//", "/")
+    if not p.startswith("/"):
+        p = "/" + p
+    if len(p) > 1:
+        p = p.rstrip("/")
+    return p or "/"
+
+
 class SyncEngine:
     """Moteur de synchronisation principal"""
 
@@ -345,6 +382,8 @@ class SyncEngine:
         self.password = password
         self.task = task
         self.client = None
+        # Chemin distant normalise une fois pour toutes (slashes simples, absolu)
+        self.remote_root = normalize_remote_path(task.remote_path)
         self.result = SyncResult(
             task_id=task.id or 0,
             status="pending",
@@ -382,9 +421,11 @@ class SyncEngine:
 
         for item in local_root.rglob("*"):
             if item.is_file():
-                rel_path = item.relative_to(local_root)
-                if not self._should_exclude(str(rel_path)):
-                    files[str(rel_path)] = {
+                # Cle avec des '/' des deux cotes (local et distant) pour que
+                # les comparaisons de chemins fonctionnent sous Windows
+                rel_path = str(item.relative_to(local_root)).replace("\\", "/")
+                if not self._should_exclude(rel_path):
+                    files[rel_path] = {
                         "path": str(item),
                         "size": item.stat().st_size,
                         "mtime": item.stat().st_mtime
@@ -412,9 +453,10 @@ class SyncEngine:
                             }
                             self.result.files_scanned += 1
             except Exception as e:
+                self.result.scan_errors += 1
                 self.result.errors.append(f"Error scanning {path}: {e}")
 
-        scan_dir(remote_path)
+        scan_dir(normalize_remote_path(remote_path))
         return files
 
     def sync(self, progress_callback: Optional[Callable] = None) -> SyncResult:
@@ -424,7 +466,7 @@ class SyncEngine:
 
         try:
             local_files = self._scan_local_files(self.task.local_path)
-            remote_files = self._scan_remote_files(self.task.remote_path)
+            remote_files = self._scan_remote_files(self.remote_root)
 
             self._log(f"Found {len(local_files)} local files, {len(remote_files)} remote files")
 
@@ -440,10 +482,15 @@ class SyncEngine:
             if self.task.delete_orphaned:
                 self._delete_orphaned(local_files, remote_files)
 
-            self.result.status = "completed"
-            self._log(f"Sync completed: {self.result.files_transferred} transferred, "
+            # Statut honnete : des echecs de transfert ou de scan ne doivent
+            # jamais etre presentes a l'utilisateur comme un succes
+            if self.result.files_failed > 0 or self.result.scan_errors > 0:
+                self.result.status = "failed"
+            else:
+                self.result.status = "completed"
+            self._log(f"Sync {self.result.status}: {self.result.files_transferred} transferred, "
                      f"{self.result.files_skipped} skipped, {self.result.files_failed} failed, "
-                     f"{self.result.files_deleted} deleted")
+                     f"{self.result.files_deleted} deleted, {self.result.scan_errors} scan errors")
 
         except Exception as e:
             self.result.status = "failed"
@@ -459,7 +506,7 @@ class SyncEngine:
                      progress_callback: Optional[Callable] = None):
         """Synchronise local -> distant"""
         for rel_path, local_info in local_files.items():
-            remote_path = f"{self.task.remote_path}/{rel_path}".replace("\\", "/")
+            remote_path = f"{self.remote_root}/{rel_path}"
 
             # Vérifier si le fichier existe déjà et est identique
             if rel_path in remote_files:
